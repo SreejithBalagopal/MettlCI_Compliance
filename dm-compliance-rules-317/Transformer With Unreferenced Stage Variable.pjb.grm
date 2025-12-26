@@ -1,0 +1,51 @@
+/*
+ * Transformer With Unreference Stage Variable (including Loop Variable)
+ *
+ * Rationale:
+ * A Transformer can sometimes be resource intensive and having unreferenced Stage variable is
+ * potemtially wasteful of resources.  More significantly, an unused Stage variable is rarely
+ * intentional, and may well be indicative of an implementation error.  This rule identifies
+ * the unreferenced Stage variable for remediation.
+ */
+
+@Tag("functionality")    	// This rule identifies an issue relating to an asset's functionality
+@Tag("maintainability")  	// This rule identifies an issue relating to an asset's maintainability
+
+package datamigrators
+
+def isReferenced(transformerName, stageVarName) {
+    def result = false
+
+    item.graph.V
+            .stage
+            .has('stageType', 'CTransformerStage')
+            .filter{ it.stageName == transformerName}
+            .copySplit(_(),_().out.pin)
+            .fairMerge
+            .derivations
+            .has('type','identifier')
+            .has('category','stageVariable')
+            .has('name',stageVarName)
+            .sideEffect{
+                result = true
+            }.iterate()
+
+    return result
+}
+
+item.graph.V
+    .stage
+    .has('stageType', 'CTransformerStage')
+    .sideEffect{ stage ->
+        def stageVarNames = [] as Set
+        for (stageVar in stage.stageVars) {
+            if (!isReferenced(stage.stageName, stageVar.name)) {
+                compliance.failure("Stage Variable, '${stageVar.name}' is not referenced in ${config.readableStageTypes[stage.stageType] ?: stage.stageType} '${stage.stageName}'")
+            }
+        }
+        for (loopVar in stage.loopVars) {
+            if (!isReferenced(stage.stageName, loopVar.name)) {
+                compliance.failure("Loop Variable, '${loopVar.name}' is not referenced in ${config.readableStageTypes[stage.stageType] ?: stage.stageType} '${stage.stageName}'")
+            }
+        }
+    }.iterate()

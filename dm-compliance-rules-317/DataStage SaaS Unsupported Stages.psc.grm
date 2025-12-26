@@ -1,0 +1,33 @@
+/*
+ * This rule detects the stages in Parallel Jobs that are not support by DataStage Saas
+ * This rules does not include rules that is not supported by CP4D.
+ * This rule does not include Java Integration Stage.
+ * 
+ * if the users seek to upgrade directly from Legact to DataStage SaaS, 
+ * they must combine the report from this rule, and "CP4D Unsupported Stages", to get the complete picture, 
+ * 
+ *
+ * Rationale:
+ * If a stage does not support in DataStage SaaS, the job that uses that stage cannot be deployed to DataStage SaaS
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-unsupported")    // This rule identified jobs using stages which are not supported in CP4D DataStage SaaS
+
+package datamigrators
+
+def noSupportedInSaaS = [
+    'HBaseConnectorPX',
+    'JTransformerPX',
+    'JDBCConnectorPX',
+    'PxExternalSource', 
+    'PxExternalTarget',
+    'UnstructuredDataConnectorPX'
+] as Set
+
+item.graph.V
+    .stage
+    .comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} stage, '${it.stageName}' is not currently support by IBM DataStage SaaS."} {!noSupportedInSaaS.contains(it.stageType)}

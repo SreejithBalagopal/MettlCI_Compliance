@@ -1,0 +1,15 @@
+/*
+* Lists the Legacy (pre-NextGen) stages that are not yet supported by IBM Cloud Pak for Data
+*
+* Server jobs are not supported in CP4D, so this provides a single error message to that point. 
+*
+*/
+
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-unsupported")    // This rule identified jobs using stages which are not supported in CP4D DataStage SaaS
+
+package datamigrators
+
+compliance.failure("Server jobs are not supported by IBM Cloud Pak for Data.");

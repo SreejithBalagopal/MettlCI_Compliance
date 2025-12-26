@@ -1,0 +1,12 @@
+/*
+ * Checks to ensure MettleCI Unit Testing capability has been added to a job. 
+ */
+
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+
+package datamigrators
+
+if (!(item.parameters.any { paramName, param -> paramName.contains("DM_ENABLE_UNIT_TESTING") })) {
+    compliance.failure("MettleCI Unit Test job parameter has not been added to this job");
+};
+

@@ -1,0 +1,27 @@
+/*
+ * Identifies Lookup Stages with Lookup set to Fail
+ *
+ * Rationale:
+ * Lookup stages by default have reference links set to fail should a key lookup fail.
+ * This causes the job to abort unexpectedly which in most cases is not the behaviour 
+ * the developer intended. These lookup fails should be handled gracefully in the ETL
+ * job.
+ */
+
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+@Tag("fail-ci")             // This rule will cause CI to fail
+@Tag("fail-upgrade")        // This rule will cause Upgrade to fail
+
+package datamigrators
+
+item.graph.V.stage
+	.has('stageType', 'PxLookup')
+	.as("Lookup")
+	.in.pin
+	.filter{'fail'.equalsIgnoreCase(it.lookupFail)}
+    .inE.has('linkType', 'Reference')
+	.back("Lookup") 
+	.comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}' is configured to 'fail' which may cause an unintentional job abort. "}
+
+
+

@@ -1,0 +1,36 @@
+/*
+ * Detect duplicate stage names in a job
+ *
+ * This can create issues with Unit Testing and potentially other Information Server tools.
+ * The chances of occurrence is rare, but not impossible especially on legacy DataStage instances.
+ *
+ */
+
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("maintainability")     // This rule identifies an issue relating to an asset's maintainability
+@Tag("portability")         // This rule identifies an issue relating to an asset's portability
+
+package datamigrators
+
+def stageNames = [:];
+
+item.graph.V.stage.filter { stage ->
+    if (stageNames[stage.stageName] == null) {
+        stageNames.put(stage.stageName, 1);
+    } else {
+        stageNames[stage.stageName] = stageNames[stage.stageName] + 1;
+    }
+    return true;
+}.iterate()
+
+def msg = "";
+stageNames.each {stageName, count ->
+	if (count > 1) {
+		msg = msg + "\n" + "Identically named stages ${stageName} found ${count} times."
+	}
+}
+
+if (msg != "") {
+	compliance.failure(msg)
+}

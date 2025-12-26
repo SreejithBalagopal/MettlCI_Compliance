@@ -1,0 +1,26 @@
+/*
+* This rule detects the use of Stages whose names use unsupported characters.
+*
+* Rationale:
+* The use of assets named with unsupported characters can lead to undocumented behaviours from IBM
+* tools.
+*
+*/
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("portability")         // This rule identifies an issue relating to an asset's portability
+@Tag("fail-ci")             // This rule will fail when used in an CI pipeline
+@Tag("fail-upgrade")        // This rule will fail when used in an Upgrade pipeline
+
+package datamigrators
+
+def resultSet = [] as Set
+
+item.graph.V.stage.as('stage')
+    .outE.link.as('link')
+    .columns
+    .scatter
+    .filter{ it.name.contains('.') }
+    .sideEffect{ column, pipes ->
+        compliance.failure("${pipes.stage.stageName}: column '${column.name}' in output link '${pipes.link.linkName}' contains unsupported characters.")
+}.iterate()

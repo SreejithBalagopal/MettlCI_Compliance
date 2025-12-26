@@ -1,0 +1,25 @@
+/*
+ * This rule identifies DataStage shared containers using the ODBC Connector stage
+ *
+ * Note that ODBC Connectors using the 'Text' datasource are not supported by DataStage CP4D SaaS
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-warning")        // This rule is not support in CP4D DataStage SaaS when the 'Text' data source is used (not identifiable using code analysis)
+
+package datamigrators
+
+def odbcStageAndConnector = [
+    'ODBCConnectorPX',
+    'PxOdbc'
+] as Set
+
+item.graph.V
+    .stage
+    .filter{ odbcStageAndConnector.contains(it.stageType) }
+    .comply{
+        "${item.name} is using ${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}'. Check if the connector is using Text data source."
+    }

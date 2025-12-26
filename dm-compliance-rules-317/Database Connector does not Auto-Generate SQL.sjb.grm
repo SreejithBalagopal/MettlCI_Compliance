@@ -1,0 +1,204 @@
+/*
+ * Ensures if Database Connectors uses Auto Generate SQL
+ *
+ * Rationale:
+ * In InfoSphere Information Governance Catalog, the schema and database table name of the imported database 
+ * must be the same as the schema and database table name in the stage. 
+ *
+ * You can generate default SQL statements to read from and write to data sources. 
+ * Alternatively, you can specify SQL statements manually that read from and write to data sources.	
+ * SQL that you specify might contain certain DBMS-vendor-specific constructs that cannot be parsed correctly in job lineage analysis. 
+ *
+ * As a result, the relationships between stages and data sources and between stages and other stages might be incorrect.
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("maintainability")     // This rule identifies an issue relating to an asset's maintainability
+
+package datamigrators
+
+failSet = [] as Set
+
+def connectorProperties = [
+    'DB2Connector'        : [
+        read: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No']
+        ],
+        write: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No'],
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.SQL.UserDefinedSQL', expectedValue: '1', startWith: '1', displayValue: 'User-defined SQL']
+        ]
+    ],
+    'DRSConnector'        : [
+        read: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GENSQL', expectedValue: '1', displayValue: 'No'],
+        ],
+        write: [
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.DOUPDATE', expectedValue: '9', displayValue: 'User-defined SQL'],
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.DOUPDATE', expectedValue: '10', displayValue: 'User-defined SQL file']
+        ]
+    ],
+    'NetezzaConnector'    : [
+        read: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No']
+        ],
+        write: [
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.WriteMode', expectedValue: '7', displayValue: 'User-defined SQL']
+        ]
+    ],
+    'ODBCConnector'       : [
+        read: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No']
+        ],
+        write: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No'],
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.WriteMode',  expectedValue: '7', displayValue: 'User-defined SQL']
+        ]
+    ],
+    'OracleConnector'     : [
+        read: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No'],
+            [alias: 'Read Mode', name: 'XMLProperties:Usage.ReadMode',  expectedValue: '1', displayValue: 'PL/SQL']
+        ],
+        write: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No'],
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.WriteMode', expectedValue: '7', displayValue: 'PL/SQL']
+        ]
+    ],
+    "InfmxCLI"         : [
+        pinread: [
+            [alias: 'Read Method', name: 'selection', expectedValue: 'userquery', displayValue: 'user-defined SQL' ]
+        ]
+    ],
+    'SYBASEOC'              : [
+        read: [
+            [alias: 'Read Method', name: 'selection', expectedValue: 'userquery', displayValue: 'User-defined SQL']
+        ]
+    ],
+    "CUvStage"              : [
+        pinread: [
+            [alias: 'Select using', name: 'SqlUser', expectedValue: '1', displayValue: 'User-defined SQL query' ]
+        ],
+        pinwrite: [
+            [alias: 'Update action', name: 'Action', expectedValue: '7', displayValue: 'User-defined SQL' ]
+        ]
+    ],
+    'TeradataConnector'   : [
+        read: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No']
+        ],
+        write: [
+            [alias: 'Generate SQL', name: 'XMLProperties:Usage.GenerateSQL', expectedValue: '0', displayValue: 'No'],
+            [alias: 'Write Mode', name: 'XMLProperties:Usage.WriteMode',  expectedValue: '7', displayValue: 'User-defined SQL']
+        ]
+    ]
+]
+
+def getConnectorLinkSetting(name, node) {
+    def settingValue = ""
+    if (name.contains("XMLProperties:")) {
+        if (node.XMLProperties != null) {
+            def xmlChildTag = name.drop("XMLProperties:".length())
+            settingValue = Eval.x(node.XMLProperties, "x.${xmlChildTag}").toString()
+        }
+    } else {
+        settingValue = Eval.x(node, "x.${name}").toString()
+    }
+    return settingValue
+}
+
+def isUsingAutoGenSQL(propList, node) {
+    def result = false
+    if (propList != null) {
+        for (prop in propList) {
+            def settingValue = getConnectorLinkSetting(prop.name, node)
+            if ((settingValue != null) && (settingValue != "") && (settingValue != "null")) {
+                result = (result || (prop.expectedValue == settingValue))
+            }
+        }
+    }
+    return !result
+}
+
+def addToFailSet(autoSQLResult, stageName, stageType) {
+    if (!autoSQLResult) {
+        failSet.add("${config.readableStageTypes[stageType] ?: stageType} '${stageName}'")
+    }
+}
+
+item.graph.V.stage.sideEffect{ stage ->
+    def settingVal = ""
+
+    //Connector Stages
+    if (connectorProperties[stage.stageType] != null) {
+        // Stage with multiple input links
+        if (connectorProperties[stage.stageType].write != null) {
+            if (stage.inE.link.count() > 1) {
+                stage.in.pin.sideEffect{ pin ->
+                    autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].write, pin)
+                    addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+                }.iterate()
+            }
+
+            // Stage with single input link
+            if (stage.inE.link.count() == 1) {
+                autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].write, stage)
+                addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+            }
+        }
+
+        // Stage with multiple output links
+        if (connectorProperties[stage.stageType].read != null) {
+            if (stage.outE.link.count() > 1) {
+                stage.out.pin.sideEffect{ pin ->
+                    autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].read, pin)
+                    addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+                }.iterate()
+            }
+
+            // Stage with single output link
+            if (stage.outE.link.count() == 1) {
+                autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].read, stage)
+                addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+            }
+        }
+
+        // Some Old Enterprise Stages stored the data on the pin (even if there is only 1 link)
+        if (connectorProperties[stage.stageType].pinread != null) {
+            if (stage.outE.link.count() >= 1) {
+                stage.out.pin.sideEffect{ pin ->
+                    autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].pinread, pin)
+                    addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+                }.iterate()
+            }
+
+            if (stage.inE.link.count() >= 1) {
+                stage.in.pin.sideEffect{ pin ->
+                    autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].pinread, pin)
+                    addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+                }.iterate()
+            }
+        }
+
+        // Some Old Enterprise Stages stored the data on the pin (even if there is only 1 link)
+        if (connectorProperties[stage.stageType].pinwrite != null) {
+            if (stage.inE.link.count() >= 1) {
+                stage.in.pin.sideEffect{ pin ->
+                    autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].pinwrite, pin)
+                    addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+                }.iterate()
+            }
+
+            if (stage.outE.link.count() >= 1) {
+                stage.out.pin.sideEffect{ pin ->
+                    autoSQLResult = isUsingAutoGenSQL(connectorProperties[stage.stageType].pinwrite, pin)
+                    addToFailSet(autoSQLResult, stage.stageName, stage.stageType)
+                }.iterate()
+            }
+        }
+    }
+}.iterate()
+
+failSet.each{ s ->
+    compliance.failure("${s} is not using Auto Generate SQL")
+}

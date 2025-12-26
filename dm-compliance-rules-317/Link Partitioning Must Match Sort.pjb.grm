@@ -1,0 +1,85 @@
+/*
+ * Identifies Sort stages where the partitioning is inconsistent with the sort fields
+ *
+ * Rationale:
+ * Some modes of partitioning use column values to determine the partition a record is placed.
+ * If a sort stage then sorts those records by fields not used in the partitioning determination,
+ * the sorted output may lead to inconsistent results downstream, eg: Transformers using looping
+ * logic, Remove Duplicates stages. 
+ */
+
+@Tag("functionality")       // This rule identifies an issue relating to an asset's security
+
+package datamigrators
+
+item.graph.V.stage.has("stageType", "PxSort")
+  .comply { "${it.failMessage}" } { stage ->
+
+    def inputMetabag = stage.in.next().pin.out.metabag
+    def partCol = inputMetabag."APT.Part/Col".next()?:"auto"
+    def sortCol = stage.key
+
+    // If "same", look upstream
+    if (partCol && partCol == 'same') {
+      def upStage = stage
+      def upPartCol = partCol
+      def upMetabag = null
+
+      upStage = upStage.in?.stage.next()
+      upMetabag = upStage?.in?.pin.next().out.metabag.next()
+      while (true){
+        if (upMetabag) {
+          upPartCol = upMetabag."APT.Part/Col"?:'auto'
+        }
+
+        if (!upStage || upPartCol != 'same') {
+          break
+        }
+
+        upStage = upStage.in?.stage.next()
+        upMetabag = upStage?.in?.pin.next().out.metabag.next()
+      }
+
+      partCol = upPartCol
+    }
+
+    if ((partCol == "auto") ||
+        (partCol == 'DB2') ||
+        (partCol == 'same')) {
+      // We can't tell from the design, but don't fail it because of that
+      return true
+    }
+    else if (partCol == 'entire') {
+      // Inefficient, but won't cause problems
+      return true
+    }
+    else if (partCol.toString().startsWith("hash ") || 
+             partCol.toString().startsWith("modulus ") || 
+             partCol.toString().startsWith("range ")) {
+      def partFieldsList = partCol.tokenize(" ")
+
+      def partType = partFieldsList[0]
+      partFieldsList.remove(0)
+
+      partFieldsList = partFieldsList.findResults { it.startsWith("-") ? null : it.toString() }
+
+      def partFields = partFieldsList.join(', ')
+      def sortFields = ""
+
+      for (def key in stage.key) { 
+          sortFields += ((sortFields.length() == 0)?"":",") + "${key}"
+      }
+
+      if (!partFieldsList.every { partFld ->
+        ("," + sortFields + ",").indexOf("," + partFld + ",") > -1
+      }) {
+        stage.failMessage = "${stage.stageName}: partition fields (${partFields}) are not aligned with sort fields (${sortFields})"
+        return false 
+      }
+    } else {
+      stage.failMessage = "${stage.stageName}: Partitioning scheme ${partCol} may exhibit unpredictable behaviour with Sort stages"
+      return false
+    }
+
+    return true
+  }

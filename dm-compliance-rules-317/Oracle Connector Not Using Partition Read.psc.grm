@@ -1,0 +1,23 @@
+/*
+ * Look for Oracle Connector not using Partitioned Reads
+ *
+ * Rational:
+ * When an oracle table is properly partitioned, using partitioned reads will improve performance.
+ */
+
+@Tag("example")		        // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("performance")     // This rule identifies an issue relating to an asset's performance
+
+package datamigrators
+
+item.graph.V.stage
+    .has('stageType', 'OracleConnectorPX')
+    .comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}' is not using Partition Read" }
+    {
+        return (
+            it.XMLProperties != null &&
+            it.XMLProperties.Usage != null &&
+            it.XMLProperties.Usage.EnablePartitionedReads != null &&
+            it.XMLProperties.Usage.EnablePartitionedReads.text().startsWith("1")
+        )
+    }

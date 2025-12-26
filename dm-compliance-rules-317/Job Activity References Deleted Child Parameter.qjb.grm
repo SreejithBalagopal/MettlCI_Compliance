@@ -1,0 +1,93 @@
+/*
+ * Job Activity References Deleted Child Parameter
+ *
+ * Rationale:
+ * When the sequence job is compiled, Job Control is updated to reflect the current bindings from sequence to child.
+ * However, if the job Activity has not been opened, the job design is unaware of this change. The extra parameter binding will be ignored at runtime,
+ * but the inconsistency remains.
+ *
+ * The aim of this rule is to highlight this inconsistency in the codebase.
+ */
+
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+
+package datamigrators
+
+def getValidParameters() {
+	def jobControlCode = item.properties["jobControlCode"];
+	def jobList = [:];
+	def validParameterList = [].toSet;
+
+	def jobPattern = ~/\s+(.+) = DSAttachJob\((.+), (.+)\)/;
+	def jobMatcher = jobControlCode =~ jobPattern;
+
+	if (jobMatcher.find()) {
+		jobMatcher.each { varMatch ->
+
+			def jobHandleVar = "${varMatch[1]}"
+			def jobVar = jobHandleVar[1..-1]
+
+			def jobName = ""
+
+			if (jobVar != varMatch[2][2..-1]) {
+				// Got the job name directly. Need to strip surrounding quotes.
+				jobName = varMatch[2][1..-2]
+			} else {
+				// Got the job name variable instead. Need to find the name.
+				def jobNameVar = "${varMatch[2]}"
+
+				// Look for job name assignment
+				def jobNameSIPattern = ~/\s+${jobNameVar.replace(/$/, /\$/)} = "(\w+)".*/;
+
+				def jobNameSIMatcher = jobControlCode =~ jobNameSIPattern;
+				if (jobNameSIMatcher.find()) {
+					jobName = jobNameSIMatcher[0][1]
+				}
+			}
+
+			if (jobList[jobHandleVar] == null) {
+				jobList[jobHandleVar] = jobName
+			}
+		};
+	}
+
+	def paramPattern = ~/\s+(.+) = DSSetParam\((.+), \"(.+)\", (.+)\)/;
+	def paramMatcher = jobControlCode =~ paramPattern;
+
+	if (paramMatcher.find()) {
+		paramMatcher.each {
+			def jobName = jobList[it[2]];
+			def paramName = it[3];
+
+			if (jobName) {
+			def param = "${jobName}:${paramName}"
+				validParameterList.add(param);
+			}
+		}
+	}
+
+	return validParameterList;
+}
+
+if (item.properties["jobControlCode"] == null) {
+	compliance.failure("Sequence is not compiled: unable to validate child job parameters against JobControl");
+} else {
+	def validParameterList = getValidParameters();
+
+	item.graph.V.stage.has('stageType', 'CJobActivity').sideEffect{ stage ->
+		stage.propertyKeys.each { propName ->
+			if (propName.matches("^Supplied:.*")) {
+				def paramName = propName.substring(propName.indexOf(":") + 1);
+				def paramVal = stage[propName].toString();
+
+				def paramKey = "${stage.jobName}:${paramName}"
+
+				if (!validParameterList.contains(paramKey)) {
+					compliance.failure("Job Activity Stage '${stage.stageName}': parameter '${paramName}' has been removed from child job '${stage.jobName}' and this reference should be removed")
+				}
+			}
+		}
+	}.iterate();
+}

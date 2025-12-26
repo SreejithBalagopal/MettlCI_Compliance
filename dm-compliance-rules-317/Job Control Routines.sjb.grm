@@ -1,0 +1,22 @@
+/*
+ * Job Control Routines
+ *
+ * Rationale:
+ * 1. When stopping a parent job, the job triggered by a Job Control Routine will not be stopped, 
+ *    and has to be killed manually.
+ * 2. Server to Parellel conversion (S2PX) does not convert Job Control Routines.
+ */
+
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+
+package datamigrators
+
+def jobControlCode = item.properties["jobControlCode"];
+
+if (jobControlCode != null) {
+    def jobPattern = ~/DSJS\.[RUNNING|RUNOK|RUNWARN|RUNFAILED|VALOK|VALWARN|VALFAIL|RESET|STOPPED]/;
+    
+    if (jobControlCode =~ jobPattern) {
+        compliance.failure("${item.name} has Job Control Routine")
+    }
+}

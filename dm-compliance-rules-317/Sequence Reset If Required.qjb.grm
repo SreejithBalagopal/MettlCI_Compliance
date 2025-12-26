@@ -1,0 +1,17 @@
+/*
+ * Sequence Reset If Required
+ *
+ * Rationale:
+ " “Reset if required, then run” will be able to reset the jobs that are being called inside the sequence job. 
+ */
+
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+@Tag("fail-ci")             // This rule will cause CI to fail
+@Tag("fail-upgrade")        // This rule will cause Upgrade to fail
+
+package datamigrators
+
+item.graph.V.stage
+    .has('stageType', 'CJobActivity')
+    .filter{it.ExecutionType != "1"}
+    .comply{ "${it.stageType} '${it.stageName}' Execution action is not set to 'Reset if required, then run'." }

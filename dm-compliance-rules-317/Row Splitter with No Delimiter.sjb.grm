@@ -1,0 +1,23 @@
+/*
+ * Identifies Row Splitter Stages with a delimited output format but no delimiter specified
+ *
+ * Rationale:
+ * A Row Splitter Stage has an output format set as delimited but no delimiter is specified.
+ * Ensure that Row Splitter Stages with an output format set as delimited have a delimiter is specified.
+ */
+
+@Tag("fail-ci")             // This rule will cause CI to fail
+@Tag("fail-upgrade")        // This rule will cause Upgrade to fail
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+
+package datamigrators
+
+item.graph.V.stage
+    .has('stageType', 'RowSplitter').as("stage")
+    .out.pin
+    .sideEffect { pin, pipes ->
+        if (pin.is_fixed_width_columns == "0" && !(pin.delimiter_character)) {
+            compliance.failure("Row Splitter ${pipes.stage.stageName}: output format set as delimited, but delimiter is not present.")
+        }
+    }
+    .iterate();

@@ -1,0 +1,32 @@
+/*
+ * Ensure a job is using SAME partitioning when writing to DataSet
+ *
+ * Rational:
+ * Using the SAME partitioning method instead of AUTO will guarantee how data are partitioned when stored in
+ * a DataSet.  When the DataSet is then used in a downstream job it will likely not need repartioning.
+ * Repartitioning can be a resource intensive exercise, and should be avoided where possible.
+ * Mismatched partitioning can also lead to functional errors where keys being joined are not present in the
+ * same partition.
+ */
+
+@Tag("example")		        // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+@Tag("performance")         // This rule identifies an issue relating to an asset's performance
+@Tag("maintainability")     // This rule identifies an issue relating to an asset's maintainability
+
+package datamigrators
+
+item.graph.V
+    .stage.as("stage")
+    .has('stageType', 'PxDataSet')
+    .in.pin
+    .out.metabag
+    .sideEffect{ metabag, pipes ->
+        def partitionType = metabag."APT.Part/Col"
+        if (!partitionType) {
+            partitionType = "auto"
+        }
+        if (partitionType != "same") {
+            compliance.failure("Partition method for writing ${config.readableStageTypes[pipes.stage.stageType] ?: pipes.stage.stageType} '${pipes.stage.stageName}' should set to 'Same'")
+        }
+    }

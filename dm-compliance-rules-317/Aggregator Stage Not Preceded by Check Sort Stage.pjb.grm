@@ -1,0 +1,61 @@
+/*
+ * Aggregator Stage Not Preceding by Check Sort Stage
+ *
+ * Rationale:
+ * Aggregator Stage will only return the correct result if the keys are pre-sorted
+ * In some organisation, the data are sourced from presorted dataset.
+ *
+ * However, mistake can happen. If the dataset is not presorted, the output from Aggregator Stage will be incorrect.
+ * The aim of this rule, to validated that the job matched all the below criteria
+ *   1) Aggregator Stage is precede by Sort Stage
+ *   2) The keys of Aggregator Stage is a subset of Sort Stage
+ *   3) The keys in Sort Stage is set to (Prevously Sorted) or (Previously Grouped)
+ */
+
+@Tag("example")		        // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("fail-ci")             // This rule will cause CI to fail
+@Tag("maintainability")     // This rule identifies an issue relating to an asset's maintainability
+
+package datamigrators
+
+def isSubsetOf(aggrKeys, sortKeys) {
+    if (aggrKeys.size() > sortKeys.size()) {
+        return false
+    }
+
+    for (i = 0; i < aggrKeys.size(); i++) {
+        if (!aggrKeys[i].toString().equalsIgnoreCase(sortKeys[i].toString())) {
+            return false
+        }
+    }
+    return true
+}
+
+item.graph.V.stage
+    .has("stageType","PxAggregator")
+    .sideEffect{ stage ->
+        def sortStage = stage.in?.stage.next()
+
+        if (sortStage != null && 'PxSort'.equalsIgnoreCase(sortStage.stageType)) {
+            if (!isSubsetOf(stage.key, sortStage.key)) {
+                // Aggregate Stage Keys NOT a subset of Sort Stage Keys
+                compliance.failure("${config.readableStageTypes[stage.stageType] ?: stage.stageType} '${stage.stageName}' keys not matching preceding ${config.readableStageTypes[sortStage.stageType] ?: sortStage.stageType} '${sortStage.stageName}' keys")
+            } else {
+                for (i = 0; i < sortStage.key.size(); i++) {
+                    def sortStageKey = sortStage.key[i]
+                    checkSortFlag =  sortStageKey.getProperty("sorted\\\\clustered")
+                    
+                    if (sortStageKey in stage.key) {
+                        if (''.equalsIgnoreCase(checkSortFlag.toString().trim())) {
+                            //Preceding Sort Stages are not (Previously Sorted) nor (Previously Grouped)
+                            compliance.failure("${config.readableStageTypes[stage.stageType] ?: stage.stageType} '${stage.stageName}' keys are not previously sorted/group in preceding ${config.readableStageTypes[sortStage.stageType] ?: sortStage.stageType} Stage '${sortStage.stageName}'")
+                            break;
+                        }
+                    }
+                }
+            }
+        } else {
+            // Aggregate Stage NOT preceding by Sort Stage
+            compliance.failure("${config.readableStageTypes[stage.stageType] ?: stage.stageType} '${stage.stageName}' not preceding by Sort Stage")
+        }
+    }

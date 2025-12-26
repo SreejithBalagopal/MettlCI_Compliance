@@ -1,0 +1,120 @@
+/*
+ * Ensure job parameter is used within the job
+ *
+ * Rationale: 
+ * It is good practice to have no unused job parameter in a job
+ *
+ */
+
+@Tag("maintainability")       // This rule identifies an issue relating to an asset's functionality
+
+package datamigrators
+
+paramList = [] as Set
+paramSetList = [] as Set
+
+specialCharRegex = /[\W_&&[^\s]]/
+
+item.parameters.each { paramName, param ->  
+    if (!paramName.startsWith("\$")) {
+        if (param.type == "Parameterset") {
+            paramSetList.add(paramName)
+        } else {
+            paramList.add(paramName)
+        }
+    }
+}
+
+def isParameterUsedInField(fieldString) {
+    paramToRemoved = [] as Set
+    paramList.each { param ->
+        if (fieldString.toString().contains("#${param}#")) {
+            paramToRemoved.add(param)
+        }
+    }
+    paramList.removeAll(paramToRemoved)
+
+    paramToRemoved = [] as Set
+    paramSetList.each { paramSet ->
+        escapedParamSet = "${paramSet}.".replaceAll(specialCharRegex, "\\\\\$0")
+        if (fieldString.contains("#${paramSet}.") && fieldString =~ ".*#${escapedParamSet}.*#.*" ) {
+            paramToRemoved.add(paramSet)
+        }
+    }
+    paramSetList.removeAll(paramToRemoved)
+}
+
+def isParameterUsedInDerivation(fieldString) {
+    paramToRemoved = [] as Set
+    paramList.each { param ->
+        escapedParam = "${param}".replaceAll(specialCharRegex, "\\\\\$0")
+        if (fieldString =~ "(?:^|[^a-zA-Z\\d])\\b(?i)${escapedParam}\\b(?:\$|[^a-zA-Z\\d])?") {
+            paramToRemoved.add(param)
+        }
+    }
+    paramList.removeAll(paramToRemoved)
+    
+    paramToRemoved = [] as Set
+    paramSetList.each { paramSet ->
+        escapedParamSet = "${paramSet}.".replaceAll(specialCharRegex, "\\\\\$0")
+        if (fieldString =~ "(?:^|[^a-zA-Z\\d])\\b(?i)${escapedParamSet}\\b([^\\s])") {
+            paramToRemoved.add(paramSet)
+        }
+    }
+    paramSetList.removeAll(paramToRemoved)
+}
+
+if (paramList.size() > 0 || paramSetList.size() > 0) {
+    item.graph.V.stage                  // start with stages
+        .copySplit(_(), _().out.pin)    // slit the pipe to collect stages AND output pins in parallel
+        .fairMerge                      // merge parallel pipes, fair merge is the equivalent to Continuous Funnel in DataStage PX
+        .derivations                    // construct AST for all derivations (Constaints, Columns and StageVariables)
+        .has('type', 'identifier')      // select identifier types from AST
+        .has('category', 'parameter')   // select parameter identifiers
+        .sideEffect { p ->
+                isParameterUsedInDerivation(p.name)
+    }.iterate()
+}
+
+if (paramList.size() > 0 || paramSetList.size() > 0) {
+    item.graph.V.stage.path.sideEffect { p ->
+        p.each{ x ->
+            allKeys = x.properties.propertyKeys
+            allKeys.each {
+                isParameterUsedInField(x[it].toString())
+            }
+        }
+    }.iterate()
+}
+
+if (paramList.size() > 0 || paramSetList.size() > 0) {
+    item.graph.V.stage.in.path.sideEffect { p ->
+        p.each{ x ->
+            allKeys = x.properties.propertyKeys
+            allKeys.each {
+                isParameterUsedInField(x[it].toString())
+            }
+        }
+    }.iterate()
+}
+
+if (paramList.size() > 0 || paramSetList.size() > 0) {
+    item.graph.V.stage.out.path.sideEffect { p ->
+        p.each{ x ->
+            allKeys = x.properties.propertyKeys
+            allKeys.each {
+                isParameterUsedInField(x[it].toString())
+            }
+        }
+    }.iterate()
+}
+
+
+
+paramList.each{
+    compliance.failure("Parameter, '${it}' is not used in Job");
+}
+
+paramSetList.each{
+    compliance.failure("Parameterset, '${it}' is not used in Job");
+}

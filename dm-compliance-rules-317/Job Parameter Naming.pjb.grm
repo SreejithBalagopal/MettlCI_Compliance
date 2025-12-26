@@ -1,0 +1,22 @@
+/*
+ * Ensure naming standards for job parameters and parametersets have been adhered to. 
+ *
+ * Rationale: 
+ * It is good practice to use meaningful names for your DataStage assets.
+ */
+
+@Tag("maintainability")     // This rule identifies an issue relating to an asset's maintainability
+
+package datamigrators
+
+item.parameters.each { paramName, param -> 
+    if (param.type == "Parameterset") {
+        if (!(paramName =~ /^ps[A-Z][a-zA-Z0-9]+$/)) {
+            compliance.failure("Parameterset ${paramName} does not comply with naming standards");
+        }
+    } else {
+        if (!(paramName =~ /^([$].*)|(p[A-Z][a-zA-Z0-9|_]+)$/)) {
+            compliance.failure("Job Parameter ${paramName} does not comply with naming standards");
+        }
+    }
+};

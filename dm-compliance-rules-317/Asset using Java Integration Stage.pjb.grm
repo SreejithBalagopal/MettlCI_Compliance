@@ -1,0 +1,26 @@
+/*
+ * This rule detects the assets using Java Integration Stage
+ * Java Integration Stage is available on DataStage Anywhere on Remote Engine
+ * Java Integration Stage is not support by DataStage Saas
+ * 
+ *
+ * Rationale:
+ * If user withs to upgrade from Legacy to DataStage SaaS, the rule needs to pass
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-anywhere")       // This rule identified jobs using stages which are only supported in CP4D DataStage SaaS when using an Anywhere runtime
+
+package datamigrators
+
+def noSupportedInSaaS = [
+    'JavaStagePX',
+] as Set
+
+item.graph.V
+    .stage
+    .has("stageType", "JavaStagePX")
+    .comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} stage, '${it.stageName}' is used by job '${item.name}'."}

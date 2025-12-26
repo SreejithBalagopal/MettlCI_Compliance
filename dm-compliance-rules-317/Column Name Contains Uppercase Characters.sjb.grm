@@ -1,0 +1,23 @@
+/*
+* This rule detects the use of Stages featuring Column names that use uppercase characters.
+*
+* Rationale:
+* As an example of a job coding standard, this rule demonstrates the use of 
+* searching for column names that match a regular expression.
+*
+*/
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+
+package datamigrators
+
+def resultSet = [] as Set
+
+item.graph.V.stage.as('stage')
+    .outE.link.as('link')
+    .columns
+    .scatter
+    .filter{ it.name ==~ /.*[A-Z].*/ }
+    .sideEffect{ column, pipes ->
+        compliance.failure("${pipes.stage.stageName}: column '${column.name}' in output link '${pipes.link.linkName}' contains uppercase characters.")
+    }.iterate()

@@ -1,0 +1,30 @@
+/*
+* Identifies Sequential Files with a Reject Mode not set to fail
+*
+* Rationale:
+* Some scenarios may require you to identify where an input Sequential File contains errors and
+* cease processing.  In this case you would set your Sequential File’s Reject Mode to fail.  
+* This rule assist this process by identifying when the Reject Mode is set to Continue or Output.
+*/
+
+@Tag("example")		        // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+@Tag("fail-ci")             // This rule will cause CI to fail
+@Tag("fail-upgrade")        // This rule will cause Upgrade to fail
+
+package datamigrators
+
+item.graph.V
+    .stage.has('stageType', 'PxSequentialFile')
+    .sideEffect() { stage ->
+        if (stage.inE) {
+            stage.inE.sideEffect() { link ->
+                if (link.outV) {
+                    def rejectMode = link.outV.next().rejects
+                    if ((rejectMode != null) && (rejectMode != "fail")) {
+                        compliance.failure("${config.readableStageTypes[stage.stageType] ?: stage.stageType} '${stage.stageName}' has Reject Mode set to ${(rejectMode == "save")?"output":rejectMode }")
+                    }
+                }
+            }.iterate()
+        }
+}.iterate()

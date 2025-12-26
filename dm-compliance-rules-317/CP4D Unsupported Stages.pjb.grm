@@ -1,0 +1,125 @@
+/*
+* Lists the Legacy (pre-NextGen) stages that are not yet supported by IBM Cloud Pak for Data
+*
+* Based on the IBM documentation:
+* https://www.ibm.com/docs/en/cloud-paks/cp-data/latest?topic=connectors-file-in-datastage
+* https://www.ibm.com/docs/en/cloud-paks/cp-data/latest?topic=connectors-supported-data-sources-in-datastage
+* https://www.ibm.com/docs/en/cloud-paks/cp-data/latest?topic=data-datastage-stages
+* https://www.ibm.com/docs/en/cloud-paks/cp-data/latest?topic=data-qualitystage-stages
+* https://www.ibm.com/docs/en/cloud-paks/cp-data/latest?topic=sources-connectors-projects-catalogs
+
+
+*
+* ***********************************************************************
+* Note that this rule lists the stages which ARE CURRENTLY SUPPORTED!
+* As IBM add support for the import of more legacy stages into CP4D you
+* can add more operator names to this list
+* ***********************************************************************
+*
+*/
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-unsupported")    // This rule identified jobs using stages which are not supported in CP4D DataStage SaaS
+
+package datamigrators
+
+def set = [
+// Connectors -----------------------------------------------------------------
+'RedshiftPX'                        , // Amazon Redshift
+'AmazonS3PX'                        , // Amazon S3
+'CassandraConnectorPX'              , // Apache Cassandra
+'HBaseConnectorPX'                  , // Apache HBase
+'HiveConnectorPX'                   , // Apache Hive
+'KafkaConnectorPX'                  , // Apache Kafka
+'JDBCConnectorPX'                   , // Generic JDBC Connector
+'bigqueryPX'                        , // Google BigQuery   
+'GoogleCloudStoragePX'              , // Google Cloud Storage
+'GooglePubSubPX'                    , // Google Pub/Sub Connector
+'GreenplumConnectorPX'              , // GreenPlum Connector
+'DB2ConnectorPX'                    , // IBM DB2 Connector
+'WebSphereMQConnectorPX'            , // IBM MQ Connector
+'NetezzaConnectorPX'                , // IBM Netezza Connector
+'AzureDatalakePX'                   , // Microsoft Azure Data Lake Storage
+'ODBCConnectorPX'                   , // ODBC Connector
+'OracleConnectorPX'                 , // Oracle Connector
+'SALESFORCEJCConnectorPX'           , // Salesforce
+'SnowflakeConnectorPX'              , // Snowflake Connector
+'TeradataConnectorPX'               , // Teradata Connector
+// File -----------------------------------------------------------------------
+'CloudObjectStorageConnectorPX'     , // Cloud Object Storage (1)
+'cloudobjectstoragePX'              , // Cloud Object Storage (2)
+'PxCFF'                             , // Complex Flat File
+'PxDataSet'                         , // Data Set
+'FileConnectorPX'                   , // File Connector
+'PxFileSet'                         , // File Set
+'PxLookupFileSet'                   , // Lookup File Set
+'PxSequentialFile'                  , // Sequential File
+// DataStage ------------------------------------------------------------------
+'PxAggregator'                      , // Aggregator
+'PxBLM'                             , // Bloom Filter
+'PxChangeApply'                     , // Change Apply
+'PxChangeCapture'                   , // Change Capture
+'PxChecksum'                        , // Checksum
+'PxColumnExport'                    , // Column Export
+'PxColumnGenerator'                 , // Column Generator
+'PxColumnImport'                    , // Column Import
+'PxCombineRecords'                  , // Combine Records
+'PxCompare'                         , // Compare
+'PxCompress'                        , // Compress
+'PxCopy'                            , // Copy
+'PxDecode'                          , // Decode
+'PxDifference'                      , // Difference
+'PxEncode'                          , // Encode
+'UnstructuredDataConnectorPX'       , // Excel
+'PxExpand'                          , // Expand
+'PxExternalFilter'                  , // External Filter
+'PxExternalSource'                  , // External Source
+'PxExternalTarget'                  , // External Target
+'PxFilter'                          , // Filter
+'PxFunnel'                          , // Funnel
+'PxGeneric'                         , // Generic
+'PxHead'                            , // Head
+'XMLStagePX'                        , // Hierarchical Data
+'JavaStagePX'                       , // Java Integration
+'PxJoin'                            , // Join
+'PxLookup'                          , // Lookup
+'PxMakeSubRec'                      , // Make Sub-Record
+'PxMakeVect'                        , // Make Vector
+'PxMerge'                           , // Merge
+'PxModify'                          , // Modify
+'ILOGJRulesConnectorPX'             , // Operational Decision Manager  
+'PxPeek'                            , // Peek
+'PxPivot'                           , // Pivot Enterprise
+'PxPromoteSubRec'                   , // Promote Sub-Record
+'PxRemDup'                          , // Remove Duplicates
+'PxRowGenerator'                    , // Row Generator
+'PxSample'                          , // Sample
+'PxSCD'                             , // Slowly Changing Dimension
+'PxSort'                            , // Sort
+'PxSplitSubRec'                     , // Split Sub-Record
+'PxSplitVect'                       , // Split Vector
+'PxSurrogateKeyGeneratorN'          , // Surrogate Key Generator
+'PxSwitch'                          , // Switch
+'PxTail'                            , // Tail
+'CTransformerStage'                 , // Transformer
+'PxWaveGenerator'                   , // Wave Generator
+'WSTransformerPX'                   , // Web Service
+'PxWriteRangeMap'                   , // Write Range Map
+'XMLInputPX'                        , // XML Input
+'XMLOutputPX'                       , // XML Output
+// QualityStage ---------------------------------------------------------------
+'AddressVerification2'              , // Address Verification (AVI)
+'Investigate'                       , // Investigate
+'MatchFrequency'                    , // Match Frequency
+'UnduplicateMatch'                  , // One Source Match
+'ReferenceMatch'                    , // Two Source Match
+'Standardize'                       , // Standardize
+'Survive'                           , // Survive
+// Containers -----------------------------------------------------------------
+'container'                           // Container (Shared / Local)
+] as Set
+
+item.graph.V.stage.comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}' may not be currently supported by IBM Cloud Pak for Data."}{set.contains(it.stageType)};

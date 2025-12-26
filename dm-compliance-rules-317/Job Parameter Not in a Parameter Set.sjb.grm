@@ -1,0 +1,18 @@
+/*
+ * Identifies Job parameters which are not members of a Parameter Sets.
+ *
+ * Rationale:
+ * Identifies Job parameters which are not members of a parameter sets. Environment variables are
+ * still permitted to exist outside parameter sets. 
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's functionality
+
+package datamigrators
+
+item.parameters.each { paramName, param -> 
+    if (param.type != "Parameterset" && !(paramName =~ /^[$].*/)) {
+        compliance.failure("Job Parameter ${paramName} is not part of a parameterset");
+    }
+};

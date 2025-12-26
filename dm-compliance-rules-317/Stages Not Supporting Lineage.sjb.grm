@@ -1,0 +1,31 @@
+/*
+* This rule detects the use of stages in Parallel Jobs that don't support automatic lineage
+*
+* Rationale:
+* If a stage does not support lineage, IGC cannot determine a complete set of dependencies by which
+* a sophisticated scheduling solution might build its dependency tree
+*/
+
+@Tag("maintainability")     // This rule identifies an issue relating to an asset's maintainability
+
+package datamigrators
+
+def noLineage = [
+    'DRSConnector', 
+    'SAPIDocExtractConnector',
+    'SAPIDocLoadConnector',
+    'TeradataConnector',  
+//    'Teradata Enterprise',     If we ever find the proper name for this stage, uncomment this line please ;-)
+    'Teradata'       
+] as Set
+
+item.graph.V.stage.comply{"The ${config.readableStageTypes[it.stageType] ?: it.stageType} stage used by '${it.stageName}' does not support lineage."} { 
+    if (noLineage.contains(it.stageType)) {
+        return false
+    }
+    else if (it.stageType == 'ODBCConnector' && item.xmetaVersion < "11.5.0.0") {
+        return false
+    }
+    
+    return true
+};

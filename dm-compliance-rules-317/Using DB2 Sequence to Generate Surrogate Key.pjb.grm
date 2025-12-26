@@ -1,0 +1,33 @@
+/*
+ * Using DB2 Sequence to Generate Surrogate Key
+ *
+ * Rationale:
+ * DataStage SaaS does not support using DB2 Sequence to Generate Surrogate Key
+ *
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-unsupported")    // This rule identified jobs using stages which are not supported in CP4D DataStage SaaS
+
+package datamigrators
+
+item.graph.V.stage
+    .has("stageType", "PxSurrogateKeyGeneratorN")
+    .filter{ (it.keysourcetype == "dbsequence" && it.dbtype == "db2") }
+    .comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}' is using DB2 Sequence to generate surrogate key."}
+    .iterate()
+
+item.graph.V.stage
+    .has("stageType", "CTransformerStage")
+    .filter{ (it.SKKeySourceType == "dbsequence" && it.SKDBType == "db2") }
+    .comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}' is using DB2 Sequence to generate surrogate key."}
+    .iterate()
+
+item.graph.V.stage
+    .has("stageType", "PxSCD")
+    .filter{ (it.keysourcetype == "dbsequence" && it.dbtype == "db2") }
+    .comply{"${config.readableStageTypes[it.stageType] ?: it.stageType} '${it.stageName}' is using DB2 Sequence to generate surrogate key."}
+    .iterate()

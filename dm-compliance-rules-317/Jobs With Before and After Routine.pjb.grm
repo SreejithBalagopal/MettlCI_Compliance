@@ -1,0 +1,27 @@
+/*
+ * This rule detects the stages in Parallel Jobs that has Before and After Routine
+ * Before and After routine is support by DataStage Anywhere but not by DataStage Saas
+ * 
+ * if the users seek to upgrade directly from Legact to DataStage SaaS, 
+ * they must combine the report from this rule, and "CP4D Unsupported Stages", to get the complete picture, 
+ * 
+ *
+ * Rationale:
+ * If a stage does not support in DataStage SaaS, the job that uses that stage cannot be deployed to DataStage SaaS
+ */
+
+@Tag("example")             // This rule is provided as an example only and is not intended for deployment without customisation
+@Tag("functionality")       // This rule identifies an issue relating to an asset's design
+@Tag("fail-ci")             // This rule will cause a CI pipeline to fail
+@Tag("fail-upgrade")        // This rule will cause an Upgrade pipeline to fail
+@Tag("saas-anywhere")       // This rule identified jobs using stages which are only supported in CP4D DataStage SaaS when using an Anywhere runtime
+
+package datamigrators
+
+if (item.beforeJobRoutine) {
+    compliance.failure("${item.name} uses Before Job Routine.")
+}
+
+if (item.afterJobRoutine) {
+    compliance.failure("${item.name} uses After Job Routine.")
+}
